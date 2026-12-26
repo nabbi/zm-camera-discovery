@@ -1,4 +1,4 @@
-//! A whole scan: find hosts, then look at each one.
+//! A whole scan: list USB cameras, find hosts, then look at each one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
@@ -17,9 +17,10 @@ use crate::host::{Seed, default_ports};
 use crate::http;
 use crate::known::Inventory;
 use crate::ledger::Ledger;
-use crate::model::{Confidence, Credentials, Event};
+use crate::model::{Confidence, Credentials, Event, Report};
 use crate::net::{self, Interface, MAX_HOSTS, MAX_PREFIX};
 use crate::onvif::{self, Announcement, Onvif};
+use crate::usb;
 use crate::vendor::{self, MacRegistry, Vendor};
 
 #[derive(Debug, Clone)]
@@ -30,6 +31,8 @@ pub struct Config {
     pub subnets: Vec<Ipv4Net>,
     /// Scan the interfaces' own networks as well as `subnets`.
     pub local_too: bool,
+    /// List the USB cameras of this machine, unless only `subnets` are wanted.
+    pub usb: bool,
     /// Allow `subnets` larger than a /20. They can take hours.
     pub large: bool,
     /// ZoneMinder's zm.conf. Its cameras are recognised and get the logins stored there, never a
@@ -55,6 +58,7 @@ impl Default for Config {
             interfaces: vec![],
             subnets: vec![],
             local_too: false,
+            usb: true,
             large: false,
             zoneminder: None,
             login: None,
@@ -214,7 +218,9 @@ impl Scanner {
         for message in shrunk {
             let _ = events.send(Event::Warning { message });
         }
-        if nets.is_empty() {
+        let (plugged, trouble) = self.usb_cameras(&zm).await;
+        let mut cameras = plugged.len();
+        if nets.is_empty() && plugged.is_empty() {
             return Err(Error::Invalid(
                 "no network to scan: name an interface or a subnet".into(),
             ));
@@ -222,6 +228,18 @@ impl Scanner {
         let _ = events.send(Event::Started {
             networks: nets.iter().map(ToString::to_string).collect(),
         });
+        for message in trouble {
+            let _ = events.send(Event::Warning { message });
+        }
+        for r in plugged {
+            let _ = events.send(Event::Camera(Box::new(r)));
+        }
+        if nets.is_empty() {
+            let message = "no network to scan, so only USB cameras are listed".into();
+            let _ = events.send(Event::Warning { message });
+            finish(events, 0, cameras, started);
+            return Ok(());
+        }
 
         if let Some(message) = time_warning(&nets, &ifaces) {
             let _ = events.send(Event::Warning { message });
@@ -262,7 +280,7 @@ impl Scanner {
         }
         heard.keep(in_scope);
 
-        let (mut count, mut cameras) = (0, 0);
+        let mut count = 0;
         let mut swept = swept;
         loop {
             let macs = swept.map_err(|e| Error::Io("neighbour sweep".into(), e))?;
@@ -368,6 +386,16 @@ impl Scanner {
         }
         let _ = events;
         Inventory::default()
+    }
+
+    async fn usb_cameras(&self, zm: &Inventory) -> (Vec<Report>, Vec<String>) {
+        if !self.cfg.usb || !self.cfg.subnets.is_empty() && !self.cfg.local_too {
+            return (vec![], vec![]);
+        }
+        let monitors = zm.devices.clone();
+        tokio::task::spawn_blocking(move || usb::find(&monitors))
+            .await
+            .unwrap_or_else(|e| (vec![], vec![format!("can't look for USB cameras: {e}")]))
     }
 
     fn networks(&self, ifaces: &[Interface]) -> (Vec<Ipv4Net>, Vec<String>) {

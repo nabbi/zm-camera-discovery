@@ -51,7 +51,10 @@ pub enum Confidence {
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Report {
+    /// None for a USB camera.
     pub ip: Option<Ipv4Addr>,
+    /// Set for a camera plugged into this machine.
+    pub usb: Option<Usb>,
     pub mac: Option<String>,
     pub mac_vendor: Option<String>,
     pub confidence: Confidence,
@@ -73,7 +76,7 @@ pub struct Report {
     pub open_ports: Vec<u16>,
     pub streams: Vec<Stream>,
     pub login: Login,
-    /// ZoneMinder monitors that already use this address.
+    /// ZoneMinder monitors that already use this address or device.
     pub monitors: Vec<Monitor>,
     pub evidence: Vec<String>,
 }
@@ -82,6 +85,36 @@ pub struct Report {
 pub struct Monitor {
     pub id: u32,
     pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Usb {
+    /// Such as /dev/video0. The number can change when cameras are plugged in or at boot.
+    pub device: String,
+    /// A path that keeps leading to this camera. None if there is none that ZoneMinder accepts,
+    /// or if another camera would have the same one.
+    pub stable_path: Option<String>,
+    /// USB vendor and product, as in 0458:6006.
+    pub id: String,
+    /// The socket it is plugged into, as in 3-4.
+    pub port: String,
+    /// Empty if the device couldn't be opened.
+    pub formats: Vec<UsbFormat>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UsbFormat {
+    /// V4L2's four-letter code, such as MJPG or YUYV.
+    pub fourcc: String,
+    pub sizes: Vec<UsbSize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UsbSize {
+    pub width: u32,
+    pub height: u32,
+    /// The fastest at this size.
+    pub fps: Option<f64>,
 }
 
 /// URLs never contain a login.

@@ -1,0 +1,13 @@
+[package]
+name = "zmcd-v4l2"
+description = "Asks a Linux video device whether it is a camera, and which formats and sizes it has"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+nix = { version = "0.32.0", features = ["ioctl"] }
+
+[lints]
+workspace = true

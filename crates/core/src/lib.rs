@@ -1,4 +1,4 @@
-//! Find IP cameras on local networks and work out how to use them.
+//! Find cameras on local networks and USB, and work out how to use them.
 //!
 //! [`Scanner::scan`] sends [`Event`]s as it goes. No privileges are needed.
 
@@ -16,6 +16,7 @@ mod net;
 pub mod onvif;
 mod rtsp;
 mod scan;
+mod usb;
 mod vendor;
 #[cfg(feature = "zoneminder")]
 mod zoneminder;

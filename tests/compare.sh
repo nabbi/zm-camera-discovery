@@ -31,7 +31,7 @@ t1=$(date +%s%N)
 old perl -I/zm/lib -I/zm/onvif/modules/lib -I/zm/onvif/proxy/lib /zm/zmonvif-probe.pl probe 1.1,1.2 eth0 \
   >"$out/onvif" 2>"$out/onvif.err" || { echo "FAIL the old ONVIF probe ran"; tail -3 "$out/onvif.err"; bad=1; }
 t2=$(date +%s%N)
-target/release/zm-discover scan -i "$bridge" --show-passwords --attempts-file "$out/a" >"$out/new" || bad=1
+target/release/zm-discover scan --no-usb -i "$bridge" --show-passwords --attempts-file "$out/a" >"$out/new" || bad=1
 t3=$(date +%s%N)
 
 plays() { # reads url<TAB>user<TAB>pass, prints the addresses whose stream opens
@@ -56,7 +56,7 @@ while read -r x; do
 done < <(grep -oE 'http://[^, ]+' "$out/onvif" | sort -u) >"$out/onvif2"
 wait
 plays <"$out/onvif2" | sort -u >"$out/onvif2.plays"
-echo Changed-1 | target/release/zm-discover scan -i "$bridge" --show-passwords -u admin >"$out/new2" || bad=1
+echo Changed-1 | target/release/zm-discover scan --no-usb -i "$bridge" --show-passwords -u admin >"$out/new2" || bad=1
 jq -r 'select(.event=="camera")|.login as $l|.streams[]|[.url,$l.username//"",$l.password//""]|@tsv' "$out/new2" |
   plays | sort -u >"$out/new2.plays"
 

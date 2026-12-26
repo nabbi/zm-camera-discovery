@@ -36,7 +36,7 @@ for _ in $(seq 50); do grep -q ready "$out/cameras" && break; sleep 0.1; done
 is "the simulated cameras are up" "$(cat "$out/cameras")" ready
 
 discover=${CARGO_TARGET_DIR:-target}/release/zm-discover
-scan() { "$discover" scan --no-zoneminder --attempts-file "$out/attempts" "$@"; }
+scan() { "$discover" scan --no-usb --no-zoneminder --attempts-file "$out/attempts" "$@"; }
 get() { jq -r --arg ip "$2" "select(.event==\"camera\" and .ip==\$ip) | $3" "$out/$1"; }
 cameras() { jq -r 'select(.event=="camera").ip' "$out/$1" | sort -V | xargs; }
 

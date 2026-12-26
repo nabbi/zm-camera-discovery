@@ -33,7 +33,7 @@ tool sh --name "$id-scanner" --network "$id" --ip 10.213.77.3 $root -v "$out/bin
   -c 'ip route add 10.213.78.0/24 via 10.213.77.2 && exec sleep 600' >/dev/null
 wait_healthy 10
 
-scan() { target/release/zm-discover scan -i "$bridge" --attempts-file "$out/attempts" "$@"; }
+scan() { target/release/zm-discover scan --no-usb -i "$bridge" --attempts-file "$out/attempts" "$@"; }
 scan --all >"$out/1" || bad=1
 get() { jq -r --arg ip "10.213.77.$2" "select(.event==\"camera\" and .ip==\$ip) | $3" "$out/$1"; }
 

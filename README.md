@@ -1,14 +1,14 @@
 # zm-camera-discovery
 
-Finds IP cameras on your network and works out how to use them in ZoneMinder: maker, model, stream
-addresses, and whether a login works. It needs no root, `arp-scan` or `pkexec`.
+Finds IP cameras on your network, and USB cameras plugged into this machine, and works out how to use them in
+ZoneMinder: maker, model, stream addresses, and whether a login works. It needs no root, `arp-scan` or `pkexec`.
 
-It has only been tested with simulated cameras so far. Linux and IPv4 only.
+It has been tested with one real USB camera, but only with simulated IP cameras so far. Linux and IPv4 only.
 
 ```sh
 cargo build --release
 cd target/release
-./zm-discover scan --human                      # every network this machine is attached to
+./zm-discover scan --human                      # USB, and every network this machine is attached to
 ./zm-discover scan -s 192.168.50.0/24           # only this one, which may be behind a router
 ./zm-discover scan -s 192.168.50.0/24 --local   # both
 ./zm-discover scan -s 10.20.0.0/16 --large      # more than a /20: slow, see below
@@ -28,6 +28,7 @@ two hours. Cameras are listed as they are found.
 - Cameras that speak ONVIF, RTSP or Reolink's Baichuan.
 - Cameras that answer their maker's own discovery protocol, even with ONVIF off.
 - What mDNS and SSDP announce: Axis and HomeKit cameras, RTSP ports, and makers' names.
+- USB cameras of this machine: see below.
 - Motion JPEG over HTTP, such as ESP32 cameras, mjpg-streamer, Motion and older network cameras.
 
 The makers' protocols are listed in `crates/core/src/hello`. Most of them, like mDNS and SSDP, don't cross routers.
@@ -38,6 +39,20 @@ not been set up yet is marked so and gets no login.
 
 A firewall on this machine must let the answers in. Most come back to the port that asked, but some makers use
 fixed UDP ports: the `listen` lines in `crates/core/src/hello`. If another program holds one, you get a warning.
+
+## USB cameras
+
+A USB camera has no `ip`. Its `usb` has the device, such as `/dev/video0`, and the formats, sizes and frame rates
+it offers. A camera's extra devices that don't send video are left out. Asking doesn't start the camera, so it is
+safe while ZoneMinder records from it.
+
+The number in `/dev/video0` can change at boot or when cameras are plugged in. `stable_path` doesn't, so prefer it
+as the monitor's device path. It is missing if two cameras are identical down to their serial number.
+
+The user running the tool must be allowed to open the device, which usually takes the `video` group. If it can't,
+you get a warning and the camera is only `likely`, without formats.
+
+`--no-usb` leaves USB cameras out. So does `-s`, unless you add `--local`.
 
 ## Output
 
@@ -65,7 +80,7 @@ with `--show-passwords`, and the ones stored in ZoneMinder never.
 ## ZoneMinder
 
 If `/etc/zm/zm.conf` exists, the tool reads ZoneMinder's monitors from its database and changes nothing there.
-Cameras already in use are listed with their monitors.
+Cameras already in use, USB ones included, are listed with their monitors.
 
 `zm.conf` is usually readable only by the web server's user, so run the tool as that user. If ZoneMinder is
 installed but can't be read, you get a warning and no camera gets a factory login. `--zm-config FILE` reads
@@ -80,6 +95,7 @@ ZoneMinder uses for them.
 |---|---|
 | `crates/core` | Finds hosts, identifies them, tries logins, checks streams |
 | `crates/onvif` | ONVIF client. `core` uses it only through the `Onvif` trait, so it can be swapped |
+| `crates/v4l2` | Asks a video device for its formats. The only unsafe code is here |
 | `crates/cli` | The `zm-discover` command |
 
 What isn't built yet is in [docs/design.md](docs/design.md).

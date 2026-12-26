@@ -2371,6 +2371,7 @@ dependencies = [
  "toml",
  "url",
  "zmcd-onvif",
+ "zmcd-v4l2",
 ]
 
 [[package]]
@@ -2386,6 +2387,13 @@ dependencies = [
  "thiserror",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "zmcd-v4l2"
+version = "0.1.0"
+dependencies = [
+ "nix",
 ]
 
 [[package]]

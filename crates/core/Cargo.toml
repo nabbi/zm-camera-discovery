@@ -32,6 +32,7 @@ tokio = { version = "1.55.0", features = ["net", "time", "macros", "rt", "sync",
 toml = "1.2.3"
 url = "2.5.9"
 zmcd-onvif = { version = "0.1.0", path = "../onvif" }
+zmcd-v4l2 = { version = "0.1.0", path = "../v4l2" }
 
 [lints]
 workspace = true

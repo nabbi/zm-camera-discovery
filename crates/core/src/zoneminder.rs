@@ -234,6 +234,23 @@ pub fn build(rows: &[Row], names: &HashMap<String, Vec<Ipv4Addr>>) -> BTreeMap<I
     hosts
 }
 
+/// Local devices in use: those of Local monitors, and any that ffmpeg reads.
+fn devices(rows: &[Row]) -> Vec<(String, Monitor)> {
+    let device = |row: &Row| {
+        let get = |k: &str| row.get(k).map_or("", |v| v.trim());
+        // Other types can have one left over from before.
+        let column = if get("Type") == "Local" {
+            "Device"
+        } else {
+            "Path"
+        };
+        Some(get(column).to_owned()).filter(|d| d.starts_with("/dev/"))
+    };
+    rows.iter()
+        .filter_map(|r| Some((device(r)?, entry(r)?.monitor)))
+        .collect()
+}
+
 fn read_conf(conf: &Path) -> Result<Option<HashMap<String, String>>, String> {
     let read = |p: &Path| {
         fs::read(p)
@@ -372,6 +389,7 @@ async fn try_load(conf: &Path) -> Result<Inventory, String> {
     hosts.retain(|ip, _| net::may_scan(*ip));
     Ok(Inventory {
         hosts,
+        devices: devices(&rows),
         blocked: None,
         warnings,
     })
@@ -512,6 +530,27 @@ mod tests {
         assert!(deleted.monitors.is_empty());
         let local = [row(&[("Id", "8"), ("Path", "/dev/video0")])];
         assert!(build(&local, &HashMap::new()).is_empty());
+    }
+
+    #[test]
+    fn local_devices_are_known_by_monitor_type() {
+        let m = |id, kind, device, path, deleted| {
+            row(&[
+                ("Id", id),
+                ("Type", kind),
+                ("Device", device),
+                ("Path", path),
+                ("Deleted", deleted),
+            ])
+        };
+        let found = devices(&[
+            m("1", "Local", "/dev/video0", "", "0"),
+            m("2", "Ffmpeg", "/dev/video0", "rtsp://10.0.0.1/", "0"),
+            m("3", "Ffmpeg", "", "/dev/video2", "0"),
+            m("4", "Local", "/dev/video4", "", "1"),
+        ]);
+        let found: Vec<(&str, u32)> = found.iter().map(|(d, m)| (d.as_str(), m.id)).collect();
+        assert_eq!(found, [("/dev/video0", 1), ("/dev/video2", 3)]);
     }
 
     #[test]

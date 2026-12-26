@@ -11,7 +11,7 @@ use ipnet::Ipv4Net;
 use zmcd_core::model::{Confidence, LoginState};
 use zmcd_core::{Config, Credentials, Event, Scanner};
 
-/// Find IP cameras on your network. Prints one JSON object per line.
+/// Find cameras on your network and USB. Prints one JSON object per line.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
@@ -21,7 +21,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Search the local networks.
+    /// Search the local networks, and this machine's USB cameras.
     Scan {
         /// Scan from this interface only (repeatable).
         #[arg(short, long)]
@@ -30,13 +30,16 @@ enum Command {
         /// is attached to. Up to a /20 without --large; it may be behind a router (repeatable).
         #[arg(short, long)]
         subnet: Vec<Ipv4Net>,
-        /// With --subnet: scan the attached networks too.
+        /// With --subnet: scan the attached networks and list USB cameras too.
         #[arg(long, requires = "subnet")]
         local: bool,
         /// Allow a --subnet larger than a /20. The scan says how long that may take: a /16 behind
         /// a router takes hours.
         #[arg(long, requires = "subnet")]
         large: bool,
+        /// Don't look for USB cameras.
+        #[arg(long)]
+        no_usb: bool,
         /// Also list hosts that don't look like cameras.
         #[arg(long)]
         all: bool,
@@ -132,6 +135,7 @@ fn clean(s: &str) -> String {
 
 fn human(e: &Event) -> String {
     match e {
+        Event::Started { networks } if networks.is_empty() => "Scanning USB only".into(),
         Event::Started { networks } => format!("Scanning {}", networks.join(", ")),
         Event::Warning { message } => format!("Warning: {}", clean(message)),
         Event::Finished {
@@ -140,12 +144,15 @@ fn human(e: &Event) -> String {
             elapsed_ms,
         } => {
             format!(
-                "{cameras} camera(s) among {hosts} host(s) in {:.1} s",
+                "{cameras} camera(s) found, {hosts} host(s) checked in {:.1} s",
                 *elapsed_ms as f64 / 1000.0
             )
         }
         Event::Camera(r) => {
-            let ip = r.ip.map(|i| i.to_string()).unwrap_or_default();
+            let at = match (&r.usb, r.ip) {
+                (Some(u), _) => clean(&u.device),
+                (None, ip) => ip.map(|i| i.to_string()).unwrap_or_default(),
+            };
             let what: Vec<String> = [&r.manufacturer, &r.model]
                 .into_iter()
                 .flatten()
@@ -169,7 +176,7 @@ fn human(e: &Event) -> String {
             };
             let protocols: Vec<&str> = r.protocols.iter().copied().collect();
             let mut out = format!(
-                "{ip:<15} {sure:<12} {} [{}] {login}",
+                "{at:<15} {sure:<12} {} [{}] {login}",
                 what.join(" "),
                 protocols.join(" ")
             );
@@ -183,6 +190,19 @@ fn human(e: &Event) -> String {
                     "\n                already in ZoneMinder: {}",
                     list.join(", ")
                 );
+            }
+            if let Some(u) = &r.usb {
+                if let Some(p) = &u.stable_path {
+                    out += &format!("\n                {}", clean(p));
+                }
+                for f in &u.formats {
+                    let Some(s) = f.sizes.iter().max_by_key(|s| (s.width, s.height)) else {
+                        continue;
+                    };
+                    let fps = s.fps.map(|f| format!(", {f:.0} fps")).unwrap_or_default();
+                    let (w, h) = (s.width, s.height);
+                    out += &format!("\n                {} up to {w}x{h}{fps}", clean(&f.fourcc));
+                }
             }
             for s in &r.streams {
                 let ok = if s.verified { "" } else { " (unverified)" };
@@ -200,6 +220,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
             subnet,
             local,
             large,
+            no_usb,
             all,
             common,
         } => {
@@ -208,6 +229,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 subnets: subnet,
                 local_too: local,
                 large,
+                usb: !no_usb,
                 all_hosts: all,
                 ..config(&common)?
             };

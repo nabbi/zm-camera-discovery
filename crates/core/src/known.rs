@@ -19,6 +19,8 @@ pub struct Known {
 #[derive(Debug, Default)]
 pub struct Inventory {
     pub hosts: BTreeMap<Ipv4Addr, Known>,
+    /// Video devices of this machine that monitors use, as ZoneMinder has them.
+    pub devices: Vec<(String, Monitor)>,
     /// Why factory logins must stay off everywhere.
     pub blocked: Option<String>,
     #[cfg_attr(not(feature = "zoneminder"), allow(dead_code))]
