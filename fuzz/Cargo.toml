@@ -1,0 +1,61 @@
+[package]
+name = "zmcd-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+zmcd-core = { path = "../crates/core" }
+zmcd-onvif = { path = "../crates/onvif" }
+
+[workspace]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "wsd"
+path = "fuzz_targets/wsd.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "soap"
+path = "fuzz_targets/soap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtsp"
+path = "fuzz_targets/rtsp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "digest"
+path = "fuzz_targets/digest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "zoneminder"
+path = "fuzz_targets/zoneminder.rs"
+test = false
+doc = false
+bench = false

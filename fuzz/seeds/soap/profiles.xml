@@ -1,0 +1,1 @@
+<E:Envelope xmlns:E="x" xmlns:t="t"><E:Body><t:GetProfilesResponse><t:Profiles token="p1"><t:Name>Main</t:Name><t:VideoEncoderConfiguration><t:Encoding>H264</t:Encoding><t:Resolution><t:Width>1280</t:Width><t:Height>720</t:Height></t:Resolution></t:VideoEncoderConfiguration></t:Profiles></t:GetProfilesResponse></E:Body></E:Envelope>

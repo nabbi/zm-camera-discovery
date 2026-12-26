@@ -1,0 +1,4 @@
+# comment
+ZM_DB_HOST = "localhost:/run/x.sock"
+ZM_DB_PASS=a\
+  b

@@ -1,0 +1,155 @@
+# What each maker's cameras look like, and their factory logins.
+#
+# words   Confirm the maker when found, as whole words, in text the camera itself sent:
+#         HTTP server header, login realm, page title, RTSP server, ONVIF manufacturer or
+#         hardware scope. Not the camera's name, which its owner can set.
+# check   An HTTP path that only this maker's cameras have. It confirms the maker when it asks
+#         for a login and a made-up path doesn't, or when the answer contains check_body.
+# mac     Words in the MAC registry's company name. A hint only: never enough for a login.
+# broad   This maker sells much besides cameras, so its name or MAC address alone doesn't
+#         make a host a camera.
+# streams RTSP path and query, main stream first. Used when ONVIF doesn't name the streams.
+# logins  Factory [user, password], most likely first. AT MOST TWO, and each needs a source.
+#
+# Sources: [ispy] https://www.ispyconnect.com/docs/ispy/default-camera-passwords
+#          [vn]   https://videoneticssupport.freshdesk.com/support/solutions/articles/16000073306
+# Both read 2026-12-26. Current firmware from many makers has no factory password at all.
+
+[[vendor]]
+id = "hikvision"
+name = "Hikvision"
+words = ["hikvision", "hikvision-webs", "app-webs", "dnvrs-webs"]
+check = "/ISAPI/System/deviceInfo"
+mac = ["hikvision"]
+streams = ["/Streaming/Channels/101", "/Streaming/Channels/102"]
+logins = [["admin", "12345"]]                      # [ispy] [vn]: firmware before 5.3.0
+
+[[vendor]]
+id = "dahua"
+name = "Dahua"
+words = ["dahua"]
+check = "/cgi-bin/magicBox.cgi?action=getSystemInfo"
+mac = ["dahua"]
+streams = ["/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1"]
+logins = [["admin", "admin"]]                      # [ispy] [vn]
+
+[[vendor]]
+id = "amcrest"
+name = "Amcrest"
+words = ["amcrest"]
+mac = ["amcrest"]
+streams = ["/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1"]
+logins = [["admin", "admin"]]                      # [ispy]
+
+[[vendor]]
+id = "axis"
+name = "Axis"
+words = ["axis"]
+check = "/axis-cgi/param.cgi?action=list&group=root.Brand"
+mac = ["axis communications"]
+streams = ["/axis-media/media.amp"]
+logins = [["root", "pass"]]                        # [ispy] [vn]
+
+[[vendor]]
+id = "reolink"
+name = "Reolink"
+words = ["reolink"]
+check = "/cgi-bin/api.cgi?cmd=GetDevInfo"
+check_body = "\"rspCode\""
+mac = ["reolink"]
+streams = ["/h264Preview_01_main", "/h264Preview_01_sub", "/h265Preview_01_main"]
+logins = [["admin", ""]]                           # [ispy]
+
+[[vendor]]
+id = "tplink"
+broad = true
+name = "TP-Link"
+words = ["tp-link", "tapo", "vigi"]
+mac = ["tp-link"]
+streams = ["/stream1", "/stream2"]
+
+[[vendor]]
+id = "uniview"
+name = "Uniview"
+words = ["uniview"]
+check = "/LAPI/V1.0/System/DeviceBasicInfo"
+mac = ["uniview"]
+streams = ["/media/video1", "/media/video2"]
+logins = [["admin", "123456"]]                     # [ispy]
+
+[[vendor]]
+id = "hanwha"
+name = "Hanwha / Samsung Techwin"
+words = ["hanwha", "wisenet", "ipolis", "samsung techwin"]
+check = "/stw-cgi/system.cgi?msubmenu=deviceinfo&action=view"
+mac = ["hanwha", "samsung techwin"]
+streams = ["/profile2/media.smp", "/profile3.smp"]
+logins = [["admin", "4321"]]                       # [ispy] [vn]: listed as Samsung
+
+[[vendor]]
+id = "vivotek"
+name = "Vivotek"
+words = ["vivotek"]
+check = "/cgi-bin/viewer/getparam.cgi"
+mac = ["vivotek"]
+streams = ["/live.sdp", "/live1s1.sdp"]
+logins = [["root", ""]]                            # [ispy] [vn]
+
+[[vendor]]
+id = "foscam"
+name = "Foscam"
+words = ["foscam"]
+mac = ["foscam"]
+streams = ["/videoMain", "/videoSub"]
+logins = [["admin", ""]]                           # [ispy] [vn]
+
+[[vendor]]
+id = "ubiquiti"
+broad = true
+name = "Ubiquiti"
+words = ["ubiquiti", "ubnt", "aircam"]
+mac = ["ubiquiti"]
+streams = ["/s0", "/s1"]
+logins = [["ubnt", "ubnt"]]                        # [ispy] [vn]
+
+[[vendor]]
+id = "grandstream"
+broad = true
+name = "Grandstream"
+words = ["grandstream"]
+mac = ["grandstream"]
+streams = ["/0", "/4"]
+logins = [["admin", "admin"]]                      # [ispy] [vn]
+
+[[vendor]]
+id = "acti"
+name = "ACTi"
+words = ["acti"]
+mac = ["acti corporation"]
+streams = ["/"]
+logins = [["Admin", "123456"], ["admin", "123456"]] # [ispy] [vn]
+
+[[vendor]]
+id = "avigilon"
+name = "Avigilon"
+words = ["avigilon"]
+mac = ["avigilon"]
+streams = ["/defaultPrimary?streamType=u"]
+logins = [["admin", "admin"], ["Administrator", ""]] # [ispy]; [vn] has the first
+
+[[vendor]]
+id = "panasonic"
+broad = true
+name = "Panasonic"
+words = ["panasonic", "i-pro"]
+mac = ["panasonic", "i-pro"]
+streams = ["/MediaInput/h264"]
+logins = [["admin", "12345"], ["admin1", "password"]] # [ispy] [vn]
+
+[[vendor]]
+id = "dlink"
+broad = true
+name = "D-Link"
+words = ["d-link"]
+mac = ["d-link"]
+streams = ["/live1.sdp", "/live2.sdp"]

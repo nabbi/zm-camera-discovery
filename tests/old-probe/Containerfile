@@ -1,0 +1,8 @@
+# What ZoneMinder's own camera probes need to run outside ZoneMinder.
+FROM debian:trixie-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    php-cli php-curl php-xml arp-scan iproute2 wget perl libsoap-wsdl-perl libdata-uuid-perl \
+    libio-socket-multicast-perl libxml-libxml-perl libclass-std-fast-perl libdata-dump-perl libwww-perl \
+  && rm -rf /var/lib/apt/lists/*
+# ZoneMinder's polkit rule lets its web user run arp-scan as root. We are root already.
+RUN printf '#!/bin/sh\nexec "$@"\n' > /usr/bin/pkexec && chmod 755 /usr/bin/pkexec

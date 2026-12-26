@@ -1,0 +1,1 @@
+<E:Envelope xmlns:E="x"><E:Body><E:Fault><E:Value>ter:NotAuthorized</E:Value></E:Fault></E:Body></E:Envelope>

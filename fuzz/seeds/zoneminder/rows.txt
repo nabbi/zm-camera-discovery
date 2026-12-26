@@ -1,0 +1,17 @@
+Id=1
+Name=Front
+Path=rtsp://u:p%40s@10.0.0.1:554/live?ch=1
+User=a
+Pass=se:cret
+
+Id=2
+Protocol=http
+Host=me:x@10.0.0.2
+Port=81
+Path=/mjpg
+
+Id=3
+ONVIF_URL=http://cam.lan/onvif/device_service
+ONVIF_Username=on
+ONVIF_Password=vif
+ControlAddress=10.0.0.4:80

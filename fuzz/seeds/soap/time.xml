@@ -1,0 +1,1 @@
+<E:Envelope xmlns:E="x" xmlns:t="t"><E:Body><t:GetSystemDateAndTimeResponse><t:UTCDateTime><t:Time><t:Hour>1</t:Hour><t:Minute>2</t:Minute><t:Second>3</t:Second></t:Time><t:Date><t:Year>2026</t:Year><t:Month>12</t:Month><t:Day>26</t:Day></t:Date></t:UTCDateTime></t:GetSystemDateAndTimeResponse></E:Body></E:Envelope>
