@@ -24,6 +24,7 @@ two refusals ever. `--no-factory-logins` turns that off. Scan only networks you 
 
 - [Usage](docs/usage.md): networks, USB, logins, ZoneMinder, troubleshooting
 - [Output](docs/output.md): the JSON format
+- [Calling it from PHP](docs/php.md): running it from a web application safely
 - [Development](docs/development.md): code, tests, adding a maker
 - [Roadmap](docs/roadmap.md): what isn't built yet
 - [Discovery research](docs/discovery-research.md): the protocols and their sources
