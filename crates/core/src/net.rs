@@ -13,8 +13,26 @@ use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::Semaphore;
 use tokio::time::{sleep, timeout};
 
-/// A /20. Anything larger takes too long, and overflows the neighbour table.
-pub const MAX_HOSTS: usize = 4096;
+/// The largest network scanned without being asked twice, and how much of a larger one is
+/// scanned at a time: more would overflow the neighbour table.
+pub const MAX_PREFIX: u8 = 20;
+pub const MAX_HOSTS: usize = 1 << (32 - MAX_PREFIX);
+/// Connections being opened at once.
+pub const SLOTS: usize = 256;
+const CONNECT: Duration = Duration::from_millis(1500);
+
+/// How long a scan takes if hardly anything answers: `near` are neighbours, `far` behind a router.
+pub fn estimate(near: usize, far: usize, ports: usize) -> Duration {
+    // Every port of a far host is tried, and silence takes the full wait.
+    let tries = far.saturating_mul(ports).div_ceil(SLOTS);
+    let blocks = (near + far).div_ceil(MAX_HOSTS);
+    CONNECT * u32::try_from(tries).unwrap_or(u32::MAX)
+        + NEAR_BLOCK * u32::try_from(near.div_ceil(MAX_HOSTS)).unwrap_or(u32::MAX)
+        + Duration::from_secs(5) * u32::try_from(blocks).unwrap_or(u32::MAX)
+}
+/// Measured time to sweep `MAX_HOSTS` neighbours, most of them absent: the kernel keeps no more
+/// than about a thousand open questions.
+const NEAR_BLOCK: Duration = Duration::from_secs(70);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Interface {
@@ -99,8 +117,9 @@ pub async fn sweep(hosts: &[Ipv4Addr]) -> std::io::Result<BTreeMap<Ipv4Addr, Str
     let read = |found: &mut BTreeMap<_, _>| found.extend(neighbours());
     for chunk in hosts.chunks(256) {
         for ip in chunk {
-            // send_to waits for buffer space; ENOBUFS means the table is full for now.
-            for _ in 0..5 {
+            // send_to waits for buffer space; ENOBUFS means the table is full for now. It
+            // empties within seconds.
+            for _ in 0..100 {
                 match sock.send_to(&[0], (*ip, 9)).await {
                     Err(e) if e.kind() != ErrorKind::HostUnreachable => {
                         sleep(Duration::from_millis(50)).await;
@@ -123,7 +142,7 @@ pub async fn open_ports(ip: Ipv4Addr, ports: &[u16], slots: &Semaphore) -> Vec<u
     let tries = ports.iter().map(|&p| async move {
         let _slot = slots.acquire().await.ok()?;
         // Long enough for one lost SYN to be repeated.
-        let c = timeout(Duration::from_millis(1500), TcpStream::connect((ip, p))).await;
+        let c = timeout(CONNECT, TcpStream::connect((ip, p))).await;
         matches!(c, Ok(Ok(_))).then_some(p)
     });
     futures::future::join_all(tries)

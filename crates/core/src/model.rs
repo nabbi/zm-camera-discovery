@@ -43,7 +43,7 @@ pub enum Confidence {
     None,
     /// Only the MAC address says so.
     Possible,
-    /// An RTSP server of unknown make, or a camera maker's web page.
+    /// An RTSP server of unknown make, or a camera's web page or web API.
     Likely,
     /// It spoke a camera protocol.
     Confirmed,
@@ -63,6 +63,11 @@ pub struct Report {
     pub serial: Option<String>,
     pub name: Option<String>,
     pub ptz: bool,
+    /// It answered discovery, but its address is on a network this machine isn't on. One of the
+    /// two has to change before the camera can be used.
+    pub wrong_subnet: bool,
+    /// False: it has not been set up yet and does nothing until it is.
+    pub activated: Option<bool>,
     pub onvif_url: Option<String>,
     pub protocols: BTreeSet<&'static str>,
     pub open_ports: Vec<u16>,

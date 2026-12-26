@@ -20,6 +20,8 @@ pub struct Vendor {
     #[serde(default)]
     pub streams: Vec<String>,
     #[serde(default)]
+    pub mjpeg: Vec<String>,
+    #[serde(default)]
     pub logins: Vec<(String, String)>,
 }
 
@@ -31,6 +33,15 @@ pub fn table() -> Vec<Vendor> {
     let file: File =
         toml::from_str(include_str!("../data/vendors.toml")).expect("checked by a test");
     file.vendor
+}
+
+/// The port and path of an entry in `mjpeg`: "/path", or ":81/path" for one port only.
+pub fn mjpeg_place(entry: &str) -> (Option<u16>, &str) {
+    let ported = entry.strip_prefix(':').and_then(|e| {
+        let slash = e.find('/')?;
+        Some((e[..slash].parse().ok()?, &e[slash..]))
+    });
+    ported.map_or((None, entry), |(port, path)| (Some(port), path))
 }
 
 /// `word` in `text`, not as part of a longer word. Both lower case.
@@ -128,6 +139,11 @@ mod tests {
         for v in &t {
             assert!(v.logins.len() <= 2, "{}", v.id);
             assert!(v.streams.iter().all(|s| s.starts_with('/')), "{}", v.id);
+            assert!(
+                v.mjpeg.iter().all(|m| mjpeg_place(m).1.starts_with('/')),
+                "{}",
+                v.id
+            );
             assert!(v.words.iter().all(|w| *w == w.to_lowercase()), "{}", v.id);
         }
     }
@@ -142,6 +158,33 @@ mod tests {
         assert_eq!(id(&["AXIS_ACCC8E012345"]).as_deref(), Some("axis"));
         assert_eq!(id(&["praxis office", "activity log"]), None);
         assert_eq!(id(&["Dahua", "Hikvision"]), None);
+        assert_eq!(id(&["MJPG-Streamer/0.2"]).as_deref(), Some("mjpgstreamer"));
+        assert_eq!(id(&["ESP32 OV2640"]).as_deref(), Some("esp32cam"));
+        assert_eq!(id(&["ESP32 thermostat"]), None);
+    }
+
+    #[test]
+    fn mjpeg_places() {
+        assert_eq!(mjpeg_place("/a?b=:1/"), (None, "/a?b=:1/"));
+        assert_eq!(mjpeg_place(":81/stream"), (Some(81), "/stream"));
+    }
+
+    #[test]
+    fn mac_words_do_not_catch_other_companies() {
+        let t = table();
+        let id = |c: &str| by_mac(&t, c).map(|v| v.id.clone());
+        assert_eq!(
+            id("Hangzhou Ezviz Software Co.,Ltd.").as_deref(),
+            Some("ezviz")
+        );
+        assert_eq!(id("Bosch Security Systems, Inc.").as_deref(), Some("bosch"));
+        for other in [
+            "Robert Bosch SRL",
+            "PELCOMBE GROUP LTD.",
+            "Sony Interactive Entertainment Inc.",
+        ] {
+            assert_eq!(id(other), None, "{other}");
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@
 
 mod baichuan;
 mod digest;
+mod hello;
 mod host;
 mod http;
 mod known;
@@ -27,6 +28,7 @@ pub use scan::{Config, Error, Scanner};
 #[cfg(fuzzing)]
 pub mod fuzzing {
     pub use crate::digest::Challenge;
+    pub use crate::hello::{description, parse_any};
     pub use crate::http::Page;
     pub use crate::net::parse_arp;
     pub use crate::rtsp::parse as parse_rtsp;

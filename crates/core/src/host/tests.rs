@@ -119,6 +119,11 @@ async fn fake(
                     } else {
                         String::new()
                     };
+                    let ask = if status == 200 && body.starts_with("--") {
+                        "Content-Type: multipart/x-mixed-replace;boundary=x\r\n".into()
+                    } else {
+                        ask
+                    };
                     let msg = format!(
                         "{proto}/1.1 {status} X\r\nCSeq: 1\r\n{ask}Server: {}\r\nContent-Length: {}\r\n\r\n{body}",
                         if proto == "RTSP" { realm } else { "web" },
@@ -144,12 +149,17 @@ struct Lab {
     cfg: Config,
     known: Known,
     factory_off: Option<String>,
+    hellos: Vec<Hello>,
 }
 
 impl Lab {
     fn new() -> Self {
         let mac_list = temp("macs");
-        std::fs::write(&mac_list, "2857BE\tHangzhou Hikvision Digital Technology\n").unwrap();
+        std::fs::write(
+            &mac_list,
+            "2857BE\tHangzhou Hikvision Digital Technology\n240AC4\tEspressif Inc.\n",
+        )
+        .unwrap();
         let cfg = Config {
             ledger: Some(temp("ledger")),
             mac_list: Some(mac_list),
@@ -159,6 +169,7 @@ impl Lab {
             cfg,
             known: Known::default(),
             factory_off: None,
+            hellos: vec![],
         }
     }
 
@@ -180,6 +191,7 @@ impl Lab {
             ip: Some(IP),
             mac: mac.map(str::to_owned),
             announced: None,
+            hellos: self.hellos.clone(),
             known: self.known.clone(),
             factory_off: self.factory_off.clone(),
             deep: false,
@@ -662,4 +674,135 @@ async fn onvif_gets_its_own_stored_login() {
         (r.model.as_deref(), r.streams[0].verified),
         (Some("X1"), true)
     );
+}
+
+const ESP_MAC: &str = "24:0a:c4:00:00:01";
+const FRAMES: &str = "--x\r\nContent-Type: image/jpeg\r\n\r\n";
+
+#[tokio::test]
+async fn a_bare_motion_jpeg_server_is_a_camera() {
+    let cam = fake("HTTP", "x", None, Mood::Check, &[("/", FRAMES)]).await;
+    let r = Lab::new().probe(&[cam.port], None).await;
+    assert_eq!(r.confidence, Confidence::Confirmed);
+    assert_eq!(r.login.state, LoginState::NotNeeded);
+    assert_eq!(r.streams.len(), 1);
+    assert_eq!(r.streams[0].url, format!("http://127.0.0.1:{}/", cam.port));
+    assert!(r.streams[0].verified && r.protocols.contains("mjpeg"));
+}
+
+#[tokio::test]
+async fn motion_jpeg_at_the_programs_own_address() {
+    let pages = [
+        ("/", "<title>MJPG-Streamer Demo Pages</title>"),
+        ("/?action=stream", FRAMES),
+    ];
+    let cam = fake("HTTP", "x", None, Mood::Check, &pages).await;
+    let r = Lab::new().probe(&[cam.port], None).await;
+    assert_eq!(r.vendor.as_deref(), Some("mjpgstreamer"));
+    assert_eq!(r.confidence, Confidence::Confirmed);
+    assert!(r.streams[0].url.ends_with("/?action=stream"));
+}
+
+#[tokio::test]
+async fn motion_jpeg_behind_a_login() {
+    let pages = [("/", "<title>Foscam</title>"), ("/videostream.cgi", FRAMES)];
+    let cam = fake("HTTP", "x", Some("admin:"), Mood::Check, &pages).await;
+    let r = Lab::new().probe(&[cam.port], None).await;
+    assert_eq!(r.login.state, LoginState::Accepted);
+    assert_eq!(r.streams.len(), 1, "{:?}", r.streams);
+    assert!(r.streams[0].verified && r.streams[0].url.ends_with("/videostream.cgi"));
+
+    let cam = fake("HTTP", "x", Some("admin:changed"), Mood::Check, &pages).await;
+    let r = Lab::new().probe(&[cam.port], None).await;
+    assert_eq!((r.login.state, cam.logins()), (LoginState::Rejected, 1));
+    assert!(r.streams.iter().all(|s| !s.verified));
+}
+
+#[tokio::test]
+async fn an_esp32_is_a_camera_only_if_it_has_the_camera_api() {
+    let pages = [("/", "x"), ("/status", "{\"xclk\":20,\"framesize\":8}")];
+    let cam = fake("HTTP", "x", None, Mood::Check, &pages).await;
+    let r = Lab::new().probe(&[cam.port], Some(ESP_MAC)).await;
+    assert_eq!(
+        (r.confidence, r.vendor.as_deref()),
+        (Confidence::Likely, Some("esp32cam"))
+    );
+    let bulb = fake(
+        "HTTP",
+        "x",
+        Some("a:b"),
+        Mood::Check,
+        &[("/", "x"), ("/status", "{}")],
+    )
+    .await;
+    let r = Lab::new().probe(&[bulb.port], Some(ESP_MAC)).await;
+    assert_eq!((r.confidence, bulb.logins()), (Confidence::None, 0));
+}
+
+fn hello(vendor: &'static str, protocol: &'static str) -> Hello {
+    Hello {
+        protocol,
+        camera: true,
+        vendor: Some(vendor),
+        model: Some("M1".into()),
+        ..Hello::default()
+    }
+}
+
+#[tokio::test]
+async fn a_makers_own_discovery_is_enough() {
+    let mut lab = Lab::new();
+    lab.hellos = vec![hello("dahua", "dhip"), hello("dahua", "dahua")];
+    let cam = fake("RTSP", "x", None, Mood::Check, &[]).await;
+    let r = lab.probe(&[cam.port], None).await;
+    assert_eq!(
+        (r.confidence, r.vendor.as_deref(), r.model.as_deref()),
+        (Confidence::Confirmed, Some("dahua"), Some("M1"))
+    );
+    // The name on the label wins.
+    let cam = fake("RTSP", "Amcrest", None, Mood::Check, &[]).await;
+    let r = lab.probe(&[cam.port], None).await;
+    assert_eq!(r.vendor.as_deref(), Some("amcrest"));
+    // Two makers' protocols: no telling whose it is.
+    let cam = fake("RTSP", "x", Some("admin:admin"), Mood::Check, &[]).await;
+    lab.hellos.push(hello("hikvision", "sadp"));
+    let r = lab.probe(&[cam.port], None).await;
+    assert_eq!((r.vendor, cam.logins()), (None, 0));
+}
+
+#[tokio::test]
+async fn a_camera_that_is_not_set_up_gets_no_login() {
+    let cam = fake("RTSP", "Hikvision", Some("admin:12345"), Mood::Check, &[]).await;
+    let mut lab = Lab::new();
+    lab.hellos = vec![hello("hikvision", "sadp")];
+    lab.hellos[0].activated = Some(false);
+    let r = lab.probe(&[cam.port], None).await;
+    assert_eq!((r.login.state, cam.logins()), (LoginState::NotTried, 0));
+    assert_eq!(r.activated, Some(false));
+    assert!(r.login.note.unwrap().contains("not been set up"));
+}
+
+#[tokio::test]
+async fn a_upnp_description_names_the_maker() {
+    let xml = "<root><device><manufacturer>Vivotek</manufacturer><modelName>IP8</modelName></device></root>";
+    let web = fake(
+        "HTTP",
+        "x",
+        None,
+        Mood::Check,
+        &[("/", "x"), ("/d.xml", xml)],
+    )
+    .await;
+    let mut lab = Lab::new();
+    lab.hellos = vec![Hello {
+        protocol: "ssdp",
+        location: url("http", IP, web.port, "/d.xml"),
+        ..Hello::default()
+    }];
+    let r = lab.probe(&[web.port], None).await;
+    assert_eq!(
+        (r.confidence, r.vendor.as_deref(), r.model.as_deref()),
+        (Confidence::Likely, Some("vivotek"), Some("IP8"))
+    );
+    assert!(!r.protocols.contains("ssdp"));
 }

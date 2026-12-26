@@ -11,12 +11,33 @@ cd target/release
 ./zm-discover scan --human                      # every network this machine is attached to
 ./zm-discover scan -s 192.168.50.0/24           # only this one, which may be behind a router
 ./zm-discover scan -s 192.168.50.0/24 --local   # both
+./zm-discover scan -s 10.20.0.0/16 --large      # more than a /20: slow, see below
 ./zm-discover inspect 192.168.1.20              # one address
 echo "$PASSWORD" | ./zm-discover scan -u admin  # with a login of yours
 ```
 
 A host that seems to be a camera, or that you `inspect`, gets all its ports checked if the usual ones show no
-camera protocol. Subnets must be private and no larger than a /20. Scan only networks you are allowed to.
+camera protocol. Subnets must be private. Scan only networks you are allowed to.
+
+A subnet larger than a /20 needs `--large`, and the scan then warns how long it may take. A /20 takes about a
+minute if this machine is attached to it, and about seven behind a router. So a /16 takes about 20 minutes or
+two hours. Cameras are listed as they are found.
+
+## What it finds
+
+- Cameras that speak ONVIF, RTSP or Reolink's Baichuan.
+- Cameras that answer their maker's own discovery protocol, even with ONVIF off.
+- What mDNS and SSDP announce: Axis and HomeKit cameras, RTSP ports, and makers' names.
+- Motion JPEG over HTTP, such as ESP32 cameras, mjpg-streamer, Motion and older network cameras.
+
+The makers' protocols are listed in `crates/core/src/hello`. Most of them, like mDNS and SSDP, don't cross routers.
+
+A camera whose address belongs to another network is listed with that address, but nothing more is asked of it,
+because this machine can't reach it. With `-s` it is listed only if you add `--local`. A camera that says it has
+not been set up yet is marked so and gets no login.
+
+A firewall on this machine must let the answers in. Most come back to the port that asked, but some makers use
+fixed UDP ports: the `listen` lines in `crates/core/src/hello`. If another program holds one, you get a warning.
 
 ## Output
 
@@ -67,13 +88,14 @@ What isn't built yet is in [docs/design.md](docs/design.md).
 
 ```sh
 cargo test
+tests/makers.sh  # makers' discovery, motion JPEG and large networks; needs jq, python3 and user namespaces
 fuzz/run.sh 60  # every parser of outside input; needs cargo-fuzz
 tests/lab.sh SIMULATOR                    # whole scans of simulated cameras
 tests/zoneminder.sh SIMULATOR ZONEMINDER  # cameras already in ZoneMinder, with MariaDB and MySQL
 tests/compare.sh SIMULATOR ZONEMINDER     # the same cameras with ZoneMinder's own probes
 ```
 
-The last three need Docker, `jq` and `openssl`. `SIMULATOR` is a directory whose `camsim/` builds the simulated
+The three with `SIMULATOR` need Docker, `jq` and `openssl`. `SIMULATOR` is a directory whose `camsim/` builds the simulated
 cameras, and `ZONEMINDER` a git checkout of ZoneMinder. They use private Docker networks and never scan yours.
 
 ## Licence

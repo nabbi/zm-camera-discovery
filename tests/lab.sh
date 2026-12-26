@@ -10,9 +10,9 @@ start_cameras
 # .19 has only HTTPS, with its own certificate: a TLS proxy shares the camera's network.
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=camera -keyout "$out/key" -out "$out/crt" 2>/dev/null
 cat "$out/key" "$out/crt" >"$out/tls.pem"; chmod 644 "$out/tls.pem"
-cam 19 04:03:12 $(v hikvision 12345) -e CAMSIM_HTTP_PORT=8081
+cam 19 04:03:12 $(v hikvision 12345) -e CAMSIM_HTTP_PORT=8091
 tool python3 --network "container:$id-19" -v "$out/tls.pem:/tls.pem:ro" -v "$PWD/tests/tls-proxy.py:/p.py:ro" \
-  $image /p.py /tls.pem 443 8081 >/dev/null
+  $image /p.py /tls.pem 443 8091 >/dev/null
 
 # .20 has a camera maker's MAC address, and RTSP on a port nobody would guess.
 tool python3 --network "$id" --ip 10.213.77.20 --mac-address 04:03:12:00:00:20 -v "$PWD/tests/tls-proxy.py:/p.py:ro" \

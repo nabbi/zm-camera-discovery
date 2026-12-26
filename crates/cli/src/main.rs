@@ -27,12 +27,16 @@ enum Command {
         #[arg(short, long)]
         interface: Vec<String>,
         /// Scan this private network, such as 192.168.50.0/24, instead of the ones this machine
-        /// is attached to. Up to a /20; it may be behind a router (repeatable).
+        /// is attached to. Up to a /20 without --large; it may be behind a router (repeatable).
         #[arg(short, long)]
         subnet: Vec<Ipv4Net>,
         /// With --subnet: scan the attached networks too.
         #[arg(long, requires = "subnet")]
         local: bool,
+        /// Allow a --subnet larger than a /20. The scan says how long that may take: a /16 behind
+        /// a router takes hours.
+        #[arg(long, requires = "subnet")]
+        large: bool,
         /// Also list hosts that don't look like cameras.
         #[arg(long)]
         all: bool,
@@ -154,6 +158,8 @@ fn human(e: &Event) -> String {
                 Confidence::Confirmed => "confirmed",
             };
             let login = match r.login.state {
+                _ if r.wrong_subnet => "ON ANOTHER NETWORK, change its address",
+                _ if r.activated == Some(false) => "NOT SET UP YET",
                 LoginState::Unknown => "",
                 LoginState::NotNeeded => "no login needed",
                 LoginState::NotTried => "login needed",
@@ -193,6 +199,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
             interface,
             subnet,
             local,
+            large,
             all,
             common,
         } => {
@@ -200,6 +207,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 interfaces: interface,
                 subnets: subnet,
                 local_too: local,
+                large,
                 all_hosts: all,
                 ..config(&common)?
             };

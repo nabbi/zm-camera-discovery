@@ -6,7 +6,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data).into_owned();
     let _ = parse_arp(&text);
     let _ = MacRegistry::parse(&text).company(&text);
-    let page = Page { status: 200, server: None, challenge: None, body: text.clone() };
+    let page = Page { status: 200, body: text.clone(), ..Page::default() };
     let title = page.title();
     assert!(title.as_ref().is_none_or(|t| t.chars().count() <= 120));
     TABLE.with(|t| {

@@ -1,6 +1,6 @@
 # Next phase: cameras we can't find yet
 
-Research from 2026-12-26. Nothing here is built. It covers two questions that are easy to mix up:
+Research from 2026-12-26. [Status](#status) says what has been built since. It covers two questions that are easy to mix up:
 
 - **Can we find it?** Which question makes the camera answer on the local network.
 - **Can ZoneMinder use it?** Whether there is a stream it can read, directly or through another program.
@@ -15,6 +15,22 @@ Nothing was tested on a real camera. Each claim is marked with how well it is su
 | **?** | Unverified, contradictory or a placeholder |
 
 Letters in brackets, such as [bosch], point to [Sources](#sources).
+
+## Status
+
+By the steps of the [suggested order](#suggested-order). Built means tested with simulated cameras or made-up answers only.
+
+| Step | State |
+|---|---|
+| 1. Fix first | Built |
+| 2. Engine | Built: broadcast, answer ports, "wrong subnet" state. It goes by the sender's address; the one inside the answer is not used |
+| 3. mDNS and SSDP | Built. Not the two VAPIX services, Matter or `_whistler` |
+| 4. Reolink, XMeye, TP-Link, Hanwha | Built |
+| 5. "Needs go2rtc" | Not built |
+| 6. PPPP and VStarcam | PPPP built, without the scrambled variants. VStarcam built |
+| 7. Professional makers | Built: Bosch, Ubiquiti, Vivotek, Foscam, Panasonic, and Sony's old SNC. Not built: VIGI, and the rest of the table |
+| 8. Recorder channels, `--listen` | Not built |
+| 9. IPv6 | Not built |
 
 ## In short
 
@@ -70,25 +86,25 @@ The go2rtc column is from its documentation at commit d9f8b7a [go2rtc].
 
 ## Fix first
 
-These concern code that already exists, and come before any new protocol.
+These concerned code that already existed. All four are done; the text is kept for the reasons.
 
-**1. Hikvision's SADP is asked in a way it probably ignores.** (C)
+**1. (Done) Hikvision's SADP is asked in a way it probably ignores.** (C)
 After the sweep, `hello::search` sends the SADP question to every live host directly. One SADP tool documents that
 cameras listen only for multicast and broadcast: a direct question is "typically rejected or silently dropped" [hiktool].
 If so, these probes achieve nothing, including behind a router, and SADP finds cameras only by multicast.
 *Do:* also broadcast it to 255.255.255.255:37020 on each interface. Keep the direct question until a real camera settles
 it. Don't promise SADP for remote subnets.
 
-**2. RTSP on port 88 is missed.** (B for the port; our behaviour read in the code)
+**2. (Done) RTSP on port 88 is missed.** (B for the port; our behaviour read in the code)
 Most Foscam HD models serve RTSP on their HTTP port, 88 [cvkit]. `probe_ports` in `host.rs` asks for RTSP only on ports
 that are not in `HTTP_PORTS`, and 88 is in it. *Do:* try RTSP on a web port too, at least on 88. Foscam's ONVIF is on 888,
 which we don't check either.
 
-**3. Older Dahua devices speak another protocol.** (B)
+**3. (Done) Older Dahua devices speak another protocol.** (B)
 We ask only DHIP on 37810. Older devices answer a 32-byte binary question on UDP 5050 [dahuaconsole] [us2]
 [python-dvr]. *Do:* add it, and also broadcast the DHIP question.
 
-**4. `design.md` is out of date.** SADP and DHIP are listed there as not built, but are in the working tree. The Dahua
+**4. (Done) `design.md` is out of date.** SADP and DHIP are listed there as not built, but are in the working tree. The Dahua
 group 239.255.255.251, called unconfirmed there, is used by two separate tools [dahuaconsole] [us2], though we found no
 Dahua document that names it.
 
@@ -114,8 +130,11 @@ Sources: [axis-mdns] [ha] [go2rtc] [matter] [us2].
 
 - Ask from port 5353 and join the group, or ask from another port with the "unicast reply" bit set. Avahi usually holds
   5353 already, so either share it (`SO_REUSEADDR`) or use the second way.
+- Some routers repeat mDNS from other networks, so the sender may not be the camera. We drop an answer whose address
+  records don't include the sender.
 - mDNS doesn't cross routers. Asking a known host directly on 5353 sometimes works and costs one packet.
-- Names are set by the owner, so by the rule in `vendors.toml` they must not confirm a maker. Service types may.
+- Names are set by the owner, so by the rule in `vendors.toml` they must not confirm a maker. Service types may, but
+  not `_axis-video`: because of DoorBird it only says "camera".
 
 ### SSDP / UPnP: UDP 1900, 239.255.255.250
 
@@ -166,6 +185,18 @@ we asked from, a number means that fixed port.
   handful of packets instead of one. Yi's version expects a 24-byte payload [palant], so it may not answer at all.
   **Stop at the first answer.** Replying to it opens a session.
 
+#### Layouts of the answers
+
+Offsets in bytes from the start. Text is padded with zeros.
+
+| Protocol | Layout | Mark |
+|---|---|---|
+| Reolink | 388 bytes. 58 type (`IPC`), 80 MAC in binary, 104 the question repeated, 108 IP, 132 name, 164 MAC as text, 228 UID | C [ha-reolink] |
+| Hanwha | 262 bytes, or 334 extended. 0 kind (11, or 12 extended), 19 MAC, 37 IP, 109 model, 120 HTTP port (little-endian). Extended only: 293 new model name, 325 device type (0 to 3 are cameras, encoders, decoders and recorders), 330 HTTPS port, 333 is 1 if no password is set | C [wisenet]; the first 262 agree with [us2] |
+| Dahua 5050 | `b3`, then 2 length of the second part, 20 length of the third (16 bits), 40 model, 56 IP. The second part starts at 120: 17 characters of MAC, then the full model. The third is lines such as `SerialNo:...` | B [us2] [python-dvr] |
+
+The same source notes that cameras sold as Lumus answer Reolink's question too.
+
 ### Professional cameras: a table of small probes
 
 Most of these also answer ONVIF or mDNS. The gain is cameras with ONVIF off, unset or on another subnet.
@@ -182,6 +213,9 @@ Most of these also answer ONVIF or mDNS. The gain is cameras with ONVIF off, uns
 | Tattile (number plates) | broadcast 42000 | 68 bytes, layout not found | asker | ports C [nozomi] |
 | GigE Vision | broadcast 3956 | `42 11 00 02 00 00`, request id | asker | B |
 | Tiandy | broadcast 3000 | Unknown. The one tool that has it calls its own question a placeholder | ? | ? [us2] |
+
+As built, Bosch's answers come back to port 1758, and Ubiquiti counts only if the model names a camera or doorbell.
+Ubiquiti is also asked directly, so it works across a router.
 
 - **Bosch** is the only one fully documented by its maker. Cameras wait up to 2 seconds before answering, so our
   3-second window is barely enough. Its reply may be 32 binary bytes or XML.
@@ -206,6 +240,9 @@ The makers' protocols are small. These are the harder parts.
 and send from each interface's own address. 255.255.255.255 also reaches cameras configured for another subnet, which
 the subnet's own broadcast address may not.
 
+On Linux a broadcast to 255.255.255.255 leaves by the interface that holds the socket's own address. So there is one
+socket per interface for asking, and one on all addresses for answers to a fixed port.
+
 ### 2. A port for answers
 
 Reolink (3000), Hanwha (7711), Panasonic (10669), XMeye (34569) and others answer to a fixed port. The probe needs to
@@ -217,6 +254,9 @@ back silently to a random port. A host firewall blocks these answers too, which 
 A common reason a new camera "can't be found": it has a fixed factory address such as 192.168.1.64, and the network
 uses another range. Such cameras still answer broadcast and SADP. This may be the most valuable
 technique of all, because a port scan can't do it.
+
+Built so far: a sender outside every network we scan is reported and not probed. With `-s` it is left out, unless
+`--local` is given too. The address inside the answer is not kept yet.
 
 - Keep the address **inside** the answer as well as the sender's. `hello.rs` keeps only the sender's.
 - If no interface covers it, don't scan its ports. They time out, or worse, the packets go to the default gateway and
@@ -265,8 +305,16 @@ that. Every camera considered here also has IPv4, so this comes last.
 | 19443 | Kasa video | HTTPS |
 | 20443 | VIGI OpenAPI | HTTPS |
 
+Added so far: 888, and RTSP on 88.
+
 Each port adds time behind a router, where silence costs 1.5 seconds. An answer to a UDP question should add ports for
 that one host, as `http_port` already does.
+
+### 9. Time
+
+Measured on this machine, in network namespaces with nobody answering: a /20 of neighbours takes 67 seconds, because the
+kernel's neighbour table (1024 entries by default) fills up and has to drain. A /20 behind a router takes 416 seconds,
+from the silent ports. Larger networks are scanned a /20 at a time.
 
 ## Left out on purpose
 
@@ -345,6 +393,7 @@ All read 2026-12-26.
 | [bosch] | [RCP+ documentation](https://download.catalogosicurezza.com/DOWNLOAD/Bosch/Software/TVCC/Prodotti_IP/FIRMWARE/ENCODER%20e%20Decoder/VIPX1XF/CPP3_FW_5_73_0046_Software_CPP3_H.264_5.73.0046_all_11019363339/rcpdoc.htm) from firmware 5.73, "Autodetecting Devices" |
 | [vigi] | [VIGI IPC Open API 1.3](https://static.tp-link.com/upload/manual/2026/202607/20260715/VIGI%20IPC%20Open%20API%20DocumentV1.3.pdf), section 3 |
 | [hanwha] | [Device Manager white paper](https://upload.hanwhavision.com/hanwha-global/wp-content/uploads/2024/01/240105_Device-Manager_White-Paper_EN.pdf), ports only, search extract. Hanwha's own port list says 7701 is TCP |
+| [ha-reolink] | <https://github.com/xannor/ha_reolink_discovery>, `core.py` |
 | [wisenet] | <https://github.com/melchi45/wisenet-camera-discovery> 67fef1d |
 | [nozomi] | [Discovery Strategies Reference Guide](https://technicaldocs.nozominetworks.com/out/pdf-output/Discovery%20Strategies-Reference%20Guide.pdf), 2026-08-17: ports, packet sizes and fields |
 | [nmap] | <https://github.com/nmap/nmap/blob/master/scripts/ubiquiti-discovery.nse> |

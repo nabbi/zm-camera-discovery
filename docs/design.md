@@ -4,9 +4,9 @@ What the code does is described in the [README](../README.md) and in the code. T
 
 ## Discovery
 
-- mDNS, SSDP, Hikvision SADP (UDP 37020) and Dahua (UDP 37810). Dahua's multicast address is unconfirmed.
+- [discovery-research.md](discovery-research.md) says which discovery protocols are built, which are not, and
+  what has to be settled with real cameras.
 - Reolink: the channels of an NVR, as `neolink://NVR?channel=N`, and battery cameras that sleep.
-- Cameras that wait for their first password: report them as not activated.
 - IPv6, and RTSP over TLS.
 - The port list comes from general knowledge and needs checking against real cameras.
 

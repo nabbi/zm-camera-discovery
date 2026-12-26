@@ -4,16 +4,23 @@
 #         HTTP server header, login realm, page title, RTSP server, ONVIF manufacturer or
 #         hardware scope. Not the camera's name, which its owner can set.
 # check   An HTTP path that only this maker's cameras have. It confirms the maker when it asks
-#         for a login and a made-up path doesn't, or when the answer contains check_body.
+#         for a login and a made-up path doesn't. With check_body, only when the answer contains that.
 # mac     Words in the MAC registry's company name. A hint only: never enough for a login.
 # broad   This maker sells much besides cameras, so its name or MAC address alone doesn't
-#         make a host a camera.
+#         make a host a camera. Its check does.
 # streams RTSP path and query, main stream first. Used when ONVIF doesn't name the streams.
+# mjpeg   HTTP path and query of a motion JPEG stream, tried only when there is no RTSP.
+#         ":81/path" means that port only.
 # logins  Factory [user, password], most likely first. AT MOST TWO, and each needs a source.
 #
 # Sources: [ispy] https://www.ispyconnect.com/docs/ispy/default-camera-passwords
 #          [vn]   https://videoneticssupport.freshdesk.com/support/solutions/articles/16000073306
-# Both read 2026-12-26. Current firmware from many makers has no factory password at all.
+#          Stream addresses of the makers after D-Link, and all of mjpeg:
+#          [cam]  https://www.ispyconnect.com/camera/MAKER
+#          [srt]  https://www.smartrtsp.com/guides/ip-camera-rtsp-url-table
+#          [esp]  CameraWebServer example in github.com/espressif/arduino-esp32
+#          [mjs]  output_http plugin in github.com/jacksonliam/mjpg-streamer
+# All read 2026-12-26. Current firmware from many makers has no factory password at all.
 
 [[vendor]]
 id = "hikvision"
@@ -48,6 +55,7 @@ words = ["axis"]
 check = "/axis-cgi/param.cgi?action=list&group=root.Brand"
 mac = ["axis communications"]
 streams = ["/axis-media/media.amp"]
+mjpeg = ["/axis-cgi/mjpg/video.cgi"]
 logins = [["root", "pass"]]                        # [ispy] [vn]
 
 [[vendor]]
@@ -93,6 +101,7 @@ words = ["vivotek"]
 check = "/cgi-bin/viewer/getparam.cgi"
 mac = ["vivotek"]
 streams = ["/live.sdp", "/live1s1.sdp"]
+mjpeg = ["/video.mjpg"]
 logins = [["root", ""]]                            # [ispy] [vn]
 
 [[vendor]]
@@ -101,6 +110,7 @@ name = "Foscam"
 words = ["foscam"]
 mac = ["foscam"]
 streams = ["/videoMain", "/videoSub"]
+mjpeg = ["/videostream.cgi", "/cgi-bin/CGIStream.cgi?cmd=GetMJStream"]
 logins = [["admin", ""]]                           # [ispy] [vn]
 
 [[vendor]]
@@ -144,6 +154,7 @@ name = "Panasonic"
 words = ["panasonic", "i-pro"]
 mac = ["panasonic", "i-pro"]
 streams = ["/MediaInput/h264"]
+mjpeg = ["/cgi-bin/mjpeg?stream=1", "/nphMotionJpeg?Resolution=640x480&Quality=Standard"]
 logins = [["admin", "12345"], ["admin1", "password"]] # [ispy] [vn]
 
 [[vendor]]
@@ -153,3 +164,151 @@ name = "D-Link"
 words = ["d-link"]
 mac = ["d-link"]
 streams = ["/live1.sdp", "/live2.sdp"]
+mjpeg = ["/video/mjpg.cgi", "/video.cgi"]
+
+# No factory login is listed below: none has a source yet.
+
+[[vendor]]
+id = "bosch"
+broad = true
+name = "Bosch"
+words = ["bosch"]
+mac = ["bosch security", "bosch sicherheitssysteme"]
+streams = ["/?inst=1", "/?inst=2"]                 # [srt]
+
+[[vendor]]
+id = "sony"
+broad = true
+name = "Sony"
+words = ["sony"]
+mac = ["sony corporation"]
+streams = ["/media/video1", "/media/video2"]       # [cam]
+
+[[vendor]]
+id = "mobotix"
+name = "Mobotix"
+words = ["mobotix"]
+mac = ["mobotix"]
+streams = ["/live/ch00_0"]                         # [cam]
+mjpeg = ["/control/faststream.jpg?stream=full"]
+
+[[vendor]]
+id = "arecont"
+name = "Arecont Vision"
+words = ["arecont", "arecont vision"]
+mac = ["arecont"]
+streams = ["/h264.sdp"]                            # [cam] [srt]
+mjpeg = ["/mjpeg"]
+
+[[vendor]]
+id = "geovision"
+name = "GeoVision"
+words = ["geovision"]
+mac = ["geovision"]
+streams = ["/CH001.sdp"]                           # [cam]
+
+[[vendor]]
+id = "pelco"
+name = "Pelco"
+words = ["pelco", "sarix"]
+streams = ["/stream1"]                             # [cam]
+
+[[vendor]]
+id = "milesight"
+broad = true
+name = "Milesight"
+words = ["milesight"]
+mac = ["milesight"]
+streams = ["/main", "/sub"]                        # [cam] [srt]
+
+[[vendor]]
+id = "tiandy"
+name = "Tiandy"
+words = ["tiandy"]
+mac = ["tiandy"]
+
+[[vendor]]
+id = "ezviz"
+name = "EZVIZ"
+words = ["ezviz"]
+mac = ["ezviz"]
+streams = ["/h264/ch1/main/av_stream", "/ch1/main"] # [srt]
+
+[[vendor]]
+id = "lorex"
+name = "Lorex"
+words = ["lorex"]
+mac = ["lorex"]
+streams = ["/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1"] # [cam]
+
+[[vendor]]
+id = "imou"
+name = "Imou"
+words = ["imou"]
+streams = ["/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1"] # [cam] [srt]
+
+[[vendor]]
+id = "xiongmai"
+name = "Xiongmai (XMeye)"
+words = ["xiongmai", "xmeye"]
+
+[[vendor]]
+id = "vstarcam"
+name = "VStarcam"
+words = ["vstarcam"]
+
+[[vendor]]
+id = "honeywell"
+broad = true
+name = "Honeywell"
+words = ["honeywell"]
+mac = ["honeywell video", "honeywell security"]
+streams = ["/cam/realmonitor?channel=1&subtype=0"] # [cam]
+
+[[vendor]]
+id = "wyze"
+broad = true
+name = "Wyze"
+words = ["wyze"]
+mac = ["wyze"]
+streams = ["/live"]                                # [cam]
+
+[[vendor]]
+id = "trendnet"
+broad = true
+name = "TRENDnet"
+words = ["trendnet"]
+mac = ["trendnet"]
+mjpeg = ["/video/mjpg.cgi", "/cgi/mjpg/mjpeg.cgi"]
+
+[[vendor]]
+id = "instar"
+name = "INSTAR"
+words = ["instar"]
+mac = ["instar deutschland"]
+streams = ["/11"]                                  # [cam]
+mjpeg = ["/videostream.cgi"]
+
+# Not makers, but programs that turn a board, computer or phone into a camera.
+
+[[vendor]]
+id = "esp32cam"
+broad = true
+name = "ESP32 camera"
+words = ["esp32 ov2640", "esp32 ov3660", "esp32 ov5640"] # [esp]
+check = "/status"
+check_body = "\"framesize\""
+mac = ["espressif"]
+mjpeg = [":81/stream"]
+
+[[vendor]]
+id = "mjpgstreamer"
+name = "mjpg-streamer"
+words = ["mjpg-streamer"]                          # [mjs]
+mjpeg = ["/?action=stream"]
+
+[[vendor]]
+id = "ipwebcam"
+name = "IP Webcam (Android)"
+words = ["ip webcam"]                              # not checked against the app
+mjpeg = ["/video"]                                 # [cam]

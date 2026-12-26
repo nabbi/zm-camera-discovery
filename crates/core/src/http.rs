@@ -21,12 +21,15 @@ pub fn client() -> Result<reqwest::Client, reqwest::Error> {
         .build()
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Page {
     pub status: u16,
     pub server: Option<String>,
     pub challenge: Option<Challenge>,
+    /// Empty for a stream.
     pub body: String,
+    /// The answer is motion JPEG: pictures without end.
+    pub mjpeg: bool,
 }
 
 impl Page {
@@ -62,8 +65,11 @@ async fn request(http: &reqwest::Client, url: &Url, auth: Option<String>) -> Opt
             .filter_map(|v| v.to_str().ok()),
     );
     let status = resp.status().as_u16();
+    let mjpeg = h
+        .get("content-type")
+        .is_some_and(|v| is_mjpeg(&String::from_utf8_lossy(v.as_bytes())));
     let mut body = Vec::new();
-    while let Ok(Some(c)) = resp.chunk().await {
+    while !mjpeg && let Ok(Some(c)) = resp.chunk().await {
         body.extend_from_slice(&c[..c.len().min(MAX_BODY - body.len())]);
         if body.len() >= MAX_BODY {
             break;
@@ -74,7 +80,13 @@ async fn request(http: &reqwest::Client, url: &Url, auth: Option<String>) -> Opt
         server,
         challenge,
         body: String::from_utf8_lossy(&body).into_owned(),
+        mjpeg: mjpeg && status == 200,
     })
+}
+
+fn is_mjpeg(content_type: &str) -> bool {
+    let kind = content_type.split(';').next().unwrap_or_default().trim();
+    kind.eq_ignore_ascii_case("multipart/x-mixed-replace")
 }
 
 pub async fn get(http: &reqwest::Client, url: &Url) -> Option<Page> {
@@ -100,10 +112,8 @@ mod tests {
     #[test]
     fn title_survives_case_attributes_and_absence() {
         let page = |b: &str| super::Page {
-            status: 200,
-            server: None,
-            challenge: None,
             body: b.into(),
+            ..super::Page::default()
         };
         assert_eq!(
             page("<TITLE lang=x> É AXIS </TITLE>").title().as_deref(),
@@ -111,5 +121,12 @@ mod tests {
         );
         assert_eq!(page("<title>").title(), None);
         assert_eq!(page("").title(), None);
+    }
+
+    #[test]
+    fn knows_motion_jpeg() {
+        assert!(super::is_mjpeg("Multipart/X-Mixed-Replace;boundary=x"));
+        assert!(!super::is_mjpeg("image/jpeg"));
+        assert!(!super::is_mjpeg(""));
     }
 }
